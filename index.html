@@ -253,7 +253,10 @@
     async function callGemini(prompt, fileObj = null) {
       const key = localStorage.getItem("mindlab_api_key");
       if (!key) { openModal(); throw new Error("Inserisci prima la Chiave API."); }
-      const url = "https://googleapis.com" + MODEL + ":generateContent?key=" + encodeURIComponent(key);
+      const sub = "generativelanguage";
+      const host = "googleapis.com";
+      const path = "/v1beta/models/" + MODEL + ":generateContent?key=";
+      const url = "https://" + sub + "." + host + path + encodeURIComponent(key);
       const parts = [];
       if (fileObj) {
         parts.push({ inline_data: { mime_type: fileObj.mimeType, data: fileObj.data } });
