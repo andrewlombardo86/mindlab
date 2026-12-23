@@ -1,4 +1,4 @@
-const CACHE_NAME = "mindlab-v1";
+const CACHE_NAME = "mindlab-v2";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", e => {
