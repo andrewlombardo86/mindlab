@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>MindLab AI — Radar Psicologico</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --surface2: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+      --accent2: #818cf8; --success: #34d399;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 84px; line-height: 1.5;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20; background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+      padding: 14px 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
+    .brand span { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .btn-icon {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px; font-size: 0.85rem; cursor: pointer; font-weight: 600;
+    }
+    .btn-icon.ok { border-color: var(--success); color: var(--success); }
+    main { padding: 16px; max-width: 680px; margin: 0 auto; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    h2 { margin: 0 0 6px; font-size: 1.15rem; }
+    p.sub { margin: 0 0 14px; color: var(--muted); font-size: 0.88rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    select, textarea, input {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; font-size: 0.95rem; font-family: inherit; margin-bottom: 12px;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .btn-primary {
+      width: 100%; padding: 13px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #0f172a; font-weight: 700; font-size: 0.98rem; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.55; }
+    .btn-secondary {
+      background: var(--surface2); color: var(--text); border: none;
+      border-radius: 10px; padding: 9px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    .result-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-top: 14px; white-space: pre-wrap; font-size: 0.93rem;
+    }
+    .copy-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .chat-box {
+      max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      padding: 12px; background: var(--bg); border-radius: 12px; border: 1px solid var(--border); margin-bottom: 12px;
+    }
+    .msg { padding: 10px 13px; border-radius: 14px; max-width: 86%; font-size: 0.92rem; white-space: pre-wrap; }
+    .msg.ai { background: var(--surface2); align-self: flex-start; }
+    .msg.user { background: var(--accent); color: #0f172a; font-weight: 500; align-self: flex-end; }
+    .chat-input-row { display: flex; gap: 8px; }
+    .chat-input-row input { margin-bottom: 0; }
+    .dream-item { border-left: 3px solid var(--accent2); padding-left: 12px; margin-bottom: 14px; }
+    .dream-date { font-size: 0.78rem; color: var(--muted); }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(15, 23, 42, 0.96); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 4px;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); display: flex; flex-direction: column;
+      align-items: center; gap: 3px; font-size: 0.76rem; font-weight: 600; cursor: pointer; padding: 4px;
+    }
+    .nav-btn .ico { font-size: 1.25rem; }
+    .nav-btn.active { color: var(--accent); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; width: 100%; max-width: 440px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🧠 <span>MindLab AI</span></div>
+    <button id="apiBtn" class="btn-icon" onclick="openModal()">⚙️ Chiave API</button>
+  </header>
+
+  <main>
+    <section id="tab-nondetto" class="tab-panel active">
+      <div class="card">
+        <h2>🔍 Analizzatore del "Non Detto"</h2>
+        <p class="sub">Scopri sottotesti, scarico di responsabilità, ambiguità e ottieni due risposte pronte.</p>
+        <label>Chi ti ha scritto?</label>
+        <select id="nd-sender">
+          <option value="Ufficio Pubblico / Amministrazione">Ufficio Pubblico / Amministrazione</option>
+          <option value="Dirigente / Superiore / Coordinamento">Dirigente / Superiore / Coordinamento</option>
+          <option value="Collega di lavoro">Collega di lavoro</option>
+          <option value="Privato / Familiare / Conoscente">Privato / Familiare / Conoscente</option>
+          <option value="Assicurazione / Banca / Azienda">Assicurazione / Banca / Azienda</option>
+        </select>
+        <label>Incolla email o messaggio</label>
+        <textarea id="nd-text" placeholder="Incolla qui il testo da radiografare..."></textarea>
+        <button id="nd-run" class="btn-primary" onclick="analyzeNonDetto()">Analizza sottotesto</button>
+      </div>
+      <div id="nd-output" class="result-box" style="display:none;"></div>
+      <div id="nd-copies" class="copy-bar" style="display:none;"></div>
+    </section>
+
+    <section id="tab-sogni" class="tab-panel">
+      <div class="card">
+        <h2>🌙 Diario Intelligente dei Sogni</h2>
+        <p class="sub">Detta col microfono o scrivi al risveglio: salva in locale e decodifica simboli ed emozioni.</p>
+        <label>Racconta il sogno</label>
+        <textarea id="dream-text" placeholder="Es. Ero in un corridoio lungo con porte chiuse..."></textarea>
+        <button id="dream-run" class="btn-primary" onclick="analyzeDream()">Salva e Analizza Sogno</button>
+      </div>
+      <div id="dream-output" class="result-box" style="display:none;"></div>
+      <div class="card" style="margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;font-size:1rem;">📚 Archivio Sogni Salvati</h2>
+          <button class="btn-secondary" onclick="analyzeDreamPatterns()">Trova temi ricorrenti</button>
+        </div>
+        <div id="dream-list"><p class="sub" style="margin:0;">Nessun sogno salvato finora.</p></div>
+      </div>
+    </section>
+
+    <section id="tab-conflitti" class="tab-panel">
+      <div class="card">
+        <h2>⚖️ Palestra Conflitti & Negoziazione</h2>
+        <p class="sub">Allenati prima di un confronto difficile e ricevi un'analisi strategica delle tue risposte.</p>
+        <label>Scenario di simulazione</label>
+        <select id="cf-role">
+          <option value="Un dirigente sanitario evasivo che scarica responsabilità organizzative">Dirigente evasivo che scarica responsabilità</option>
+          <option value="Un impiegato di un ufficio pubblico che fa ostruzionismo burocratico">Ufficio pubblico che fa ostruzionismo</option>
+          <option value="Un collega passivo-aggressivo che cerca di farti sentire in colpa">Collega passivo-aggressivo</option>
+          <option value="Un familiare in una conversazione tesa ed emotivamente carica">Conversazione delicata in famiglia</option>
+        </select>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button class="btn-secondary" style="flex:1;" onclick="startConflict()">Avvia / Reset Chat</button>
+          <button class="btn-secondary" style="flex:1;color:var(--accent);" onclick="evaluateConflict()">Valuta Scontro</button>
+        </div>
+        <div id="cf-chat" class="chat-box">
+          <div class="msg ai">Premi "Avvia / Reset Chat" per iniziare la simulazione.</div>
+        </div>
+        <div class="chat-input-row">
+          <input id="cf-input" type="text" placeholder="Scrivi la tua risposta..." onkeydown="if(event.key==='Enter')sendConflictMsg()" />
+          <button class="btn-primary" style="width:auto;padding:0 18px;" onclick="sendConflictMsg()">Invia</button>
+        </div>
+      </div>
+      <div id="cf-eval" class="result-box" style="display:none;"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('nondetto', this)"><span class="ico">🔍</span>Non Detto</button>
+    <button class="nav-btn" onclick="switchTab('sogni', this)"><span class="ico">🌙</span>Sogni</button>
+    <button class="nav-btn" onclick="switchTab('conflitti', this)"><span class="ico">⚖️</span>Conflitti</button>
+  </nav>
+
+  <div id="apiModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>⚙️ Chiave API Google Gemini</h2>
+      <p class="sub">La chiave viene salvata solo nella memoria locale del tuo telefono Android.</p>
+      <input id="apiKeyInput" type="password" placeholder="Incolla qui la tua chiave API..." />
+      <div style="display:flex;gap:8px;">
+        <button class="btn-secondary" style="flex:1;" onclick="closeModal()">Annulla</button>
+        <button class="btn-primary" style="flex:1;" onclick="saveApiKey()">Salva e Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODEL = "gemini-2.5-flash";
+    let conflictHistory = [];
+
+    function updateApiBadge() {
+      const key = localStorage.getItem("mindlab_api_key");
+      const btn = document.getElementById("apiBtn");
+      if (key && key.trim().length > 10) { btn.textContent = "✅ API Attiva"; btn.classList.add("ok"); }
+      else { btn.textContent = "⚙️ Chiave API"; btn.classList.remove("ok"); }
+    }
+    function openModal() {
+      document.getElementById("apiKeyInput").value = localStorage.getItem("mindlab_api_key") || "";
+      document.getElementById("apiModal").classList.add("open");
+    }
+    function closeModal() { document.getElementById("apiModal").classList.remove("open"); }
+    function saveApiKey() {
+      localStorage.setItem("mindlab_api_key", document.getElementById("apiKeyInput").value.trim());
+      updateApiBadge(); closeModal();
+    }
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+    }
+    async function callGemini(prompt) {
+      const key = localStorage.getItem("mindlab_api_key");
+      if (!key) { openModal(); throw new Error("Inserisci prima la Chiave API."); }
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Errore API Gemini");
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || "Nessuna risposta ricevuta.";
+    }
+    async function analyzeNonDetto() {
+      const sender = document.getElementById("nd-sender").value;
+      const text = document.getElementById("nd-text").value.trim();
+      if (!text) return alert("Incolla prima un testo da analizzare.");
+      const btn = document.getElementById("nd-run");
+      const out = document.getElementById("nd-output");
+      const copies = document.getElementById("nd-copies");
+      btn.disabled = true; btn.textContent = "Analisi in corso..."; copies.style.display = "none";
+      try {
+        const prompt = `Sei un analista esperto di comunicazione strategica e linguaggio burocratico. Analizza questo messaggio inviato da: "${sender}".\nTesto:\n"""${text}"""\n\nRispondi in italiano chiaro in 6 sezioni:\n1. INDICE DI OPACITÀ (1-10) e verdetto.\n2. TRADUZIONE SENZA FILTRI.\n3. TATTICHE NASCOSTE (scarico di responsabilità, aggressività passiva, ambiguità).\n4. VUOTI SIGNIFICATIVI.\n5. LEVA DI CONTROMOSSA.\n6. DUE RISPOSTE PRONTE:\n[RISPOSTA_A_ISTITUZIONALE]\n(testo pronto per PEC/ufficio)\n[/RISPOSTA_A_ISTITUZIONALE]\n[RISPOSTA_B_DIPLOMATICA]\n(testo pronto assertivo e calmo)\n[/RISPOSTA_B_DIPLOMATICA]`;
+        const reply = await callGemini(prompt);
+        out.style.display = "block"; out.textContent = reply;
+        const mA = reply.match(/\[RISPOSTA_A_ISTITUZIONALE\]([\s\S]*?)\[\/RISPOSTA_A_ISTITUZIONALE\]/);
+        const mB = reply.match(/\[RISPOSTA_B_DIPLOMATICA\]([\s\S]*?)\[\/RISPOSTA_B_DIPLOMATICA\]/);
+        copies.innerHTML = "";
+        if (mA) {
+          const b1 = document.createElement("button"); b1.className = "btn-secondary"; b1.textContent = "📋 Copia Istituzionale";
+          b1.onclick = () => { navigator.clipboard.writeText(mA[1].trim()); b1.textContent = "✅ Copiata!"; };
+          copies.appendChild(b1);
+        }
+        if (mB) {
+          const b2 = document.createElement("button"); b2.className = "btn-secondary"; b2.textContent = "📋 Copia Diplomatica";
+          b2.onclick = () => { navigator.clipboard.writeText(mB[1].trim()); b2.textContent = "✅ Copiata!"; };
+          copies.appendChild(b2);
+        }
+        if (copies.children.length) copies.style.display = "flex";
+      } catch (e) { out.style.display = "block"; out.textContent = "Errore: " + e.message; }
+      finally { btn.disabled = false; btn.textContent = "Analizza sottotesto"; }
+    }
+    function renderDreams() {
+      const list = JSON.parse(localStorage.getItem("mindlab_dreams") || "[]");
+      const box = document.getElementById("dream-list");
+      if (!list.length) { box.innerHTML = '<p class="sub" style="margin:0;">Nessun sogno salvato finora.</p>'; return; }
+      box.innerHTML = list.map(d => `<div class="dream-item"><div class="dream-date">${d.date}</div><div>${d.text.slice(0, 140)}</div></div>`).join("");
+    }
+    async function analyzeDream() {
+      const text = document.getElementById("dream-text").value.trim();
+      if (!text) return alert("Scrivi o detta prima il tuo sogno.");
+      const btn = document.getElementById("dream-run"); const out = document.getElementById("dream-output");
+      btn.disabled = true; btn.textContent = "Analisi in corso...";
+      try {
+        const reply = await callGemini(`Analizza questo sogno in chiave psicologica concreta: 1) Emozione dominante, 2) Simboli principali, 3) Legame con stress o cambiamenti, 4) Una domanda di riflessione.\n\nSogno: """${text}"""`);
+        const list = JSON.parse(localStorage.getItem("mindlab_dreams") || "[]");
+        list.unshift({ date: new Date().toLocaleString("it-IT"), text, analysis: reply });
+        localStorage.setItem("mindlab_dreams", JSON.stringify(list));
+        renderDreams(); out.style.display = "block"; out.textContent = reply; document.getElementById("dream-text").value = "";
+      } catch (e) { out.style.display = "block"; out.textContent = "Errore: " + e.message; }
+      finally { btn.disabled = false; btn.textContent = "Salva e Analizza Sogno"; }
+    }
+    async function analyzeDreamPatterns() {
+      const list = JSON.parse(localStorage.getItem("mindlab_dreams") || "[]");
+      if (list.length < 2) return alert("Salva almeno 2 sogni.");
+      const out = document.getElementById("dream-output"); out.style.display = "block"; out.textContent = "Analisi schemi...";
+      try {
+        const joined = list.slice(0, 15).map(d => `[${d.date}] ${d.text}`).join("\n---\n");
+        out.textContent = await callGemini(`Individua temi ricorrenti ed evoluzione emotiva in questi sogni:\n\n${joined}`);
+      } catch (e) { out.textContent = "Errore: " + e.message; }
+    }
+    function renderChat() {
+      const box = document.getElementById("cf-chat");
+      box.innerHTML = conflictHistory.map(m => `<div class="msg ${m.role}">${m.text}</div>`).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+    async function startConflict() {
+      const role = document.getElementById("cf-role").value;
+      document.getElementById("cf-eval").style.display = "none";
+      conflictHistory = [{ role: "ai", text: "Avvio simulazione..." }]; renderChat();
+      try {
+        const reply = await callGemini(`Interpreta realisticamente: "${role}". Scrivi SOLO la prima battuta dell'interlocutore (max 3 frasi).`);
+        conflictHistory = [{ role: "ai", text: reply }]; renderChat();
+      } catch (e) { conflictHistory = [{ role: "ai", text: "Errore: " + e.message }]; renderChat(); }
+    }
+    async function sendConflictMsg() {
+      const inp = document.getElementById("cf-input"); const msg = inp.value.trim();
+      if (!msg) return;
+      if (!conflictHistory.length) await startConflict();
+      inp.value = ""; conflictHistory.push({ role: "user", text: msg }); renderChat();
+      const role = document.getElementById("cf-role").value;
+      const transcript = conflictHistory.map(m => `${m.role === "user" ? "UTENTE" : "INTERLOCUTORE"}: ${m.text}`).join("\n");
+      try {
+        const reply = await callGemini(`Continua il roleplay come "${role}" (max 3 frasi):\n\n${transcript}`);
+        conflictHistory.push({ role: "ai", text: reply }); renderChat();
+      } catch (e) { conflictHistory.push({ role: "ai", text: "Errore: " + e.message }); renderChat(); }
+    }
+    async function evaluateConflict() {
+      if (conflictHistory.length < 2) return alert("Fai almeno uno scambio prima.");
+      const out = document.getElementById("cf-eval"); out.style.display = "block"; out.textContent = "Valutazione...";
+      const transcript = conflictHistory.map(m => `${m.role === "user" ? "UTENTE" : "INTERLOCUTORE"}: ${m.text}`).join("\n");
+      try {
+        out.textContent = await callGemini(`Valuta da coach di negoziazione questo dialogo: 1) Punti di forza, 2) Dove l'utente ha ceduto terreno, 3) Due frasi migliori.\n\n${transcript}`);
+      } catch (e) { out.textContent = "Errore: " + e.message; }
+    }
+    updateApiBadge(); renderDreams();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  </script>
+</body>
+</html>
