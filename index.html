@@ -11,7 +11,7 @@
     :root {
       --bg: #0f172a; --surface: #1e293b; --surface2: #334155;
       --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
-      --accent2: #818cf8; --success: #34d399;
+      --accent2: #818cf8; --success: #34d399; --danger: #f87171;
       --border: rgba(148, 163, 184, 0.18);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -38,11 +38,22 @@
     h2 { margin: 0 0 6px; font-size: 1.15rem; }
     p.sub { margin: 0 0 14px; color: var(--muted); font-size: 0.88rem; }
     label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
-    select, textarea, input {
+    select, textarea, input[type="text"], input[type="password"] {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 12px; padding: 12px; font-size: 0.95rem; font-family: inherit; margin-bottom: 12px;
     }
-    textarea { min-height: 120px; resize: vertical; }
+    textarea { min-height: 110px; resize: vertical; }
+    .file-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--bg); border: 1px dashed var(--accent); border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 12px;
+    }
+    .file-label {
+      color: var(--accent); font-weight: 600; font-size: 0.9rem; cursor: pointer; flex: 1;
+    }
+    .file-clear {
+      background: none; border: none; color: var(--danger); font-weight: 700; cursor: pointer; font-size: 0.85rem; display: none;
+    }
     .btn-primary {
       width: 100%; padding: 13px; border: none; border-radius: 12px;
       background: linear-gradient(135deg, var(--accent), var(--accent2));
@@ -98,7 +109,7 @@
     <section id="tab-nondetto" class="tab-panel active">
       <div class="card">
         <h2>🔍 Analizzatore del "Non Detto"</h2>
-        <p class="sub">Scopri sottotesti, scarico di responsabilità, ambiguità e ottieni due risposte pronte.</p>
+        <p class="sub">Allega un PDF, uno screenshot oppure incolla il testo per radiografare sottotesti e risposte.</p>
         <label>Chi ti ha scritto?</label>
         <select id="nd-sender">
           <option value="Ufficio Pubblico / Amministrazione">Ufficio Pubblico / Amministrazione</option>
@@ -107,8 +118,16 @@
           <option value="Privato / Familiare / Conoscente">Privato / Familiare / Conoscente</option>
           <option value="Assicurazione / Banca / Azienda">Assicurazione / Banca / Azienda</option>
         </select>
-        <label>Incolla email o messaggio</label>
-        <textarea id="nd-text" placeholder="Incolla qui il testo da radiografare..."></textarea>
+
+        <label>Allega PDF o Foto (opzionale)</label>
+        <div class="file-box">
+          <label for="nd-file" class="file-label" id="nd-file-label">📎 Tocca per allegare PDF o Immagine</label>
+          <input id="nd-file" type="file" accept=".pdf,application/pdf,image/*" style="display:none;" onchange="handleFileSelect(this)" />
+          <button type="button" class="file-clear" id="nd-file-clear" onclick="clearFile()">✕ Rimuovi</button>
+        </div>
+
+        <label>Oppure incolla testo / aggiungi contesto</label>
+        <textarea id="nd-text" placeholder="Incolla qui il testo (oppure lascia vuoto se hai allegato un PDF o uno screenshot)..."></textarea>
         <button id="nd-run" class="btn-primary" onclick="analyzeNonDetto()">Analizza sottotesto</button>
       </div>
       <div id="nd-output" class="result-box" style="display:none;"></div>
@@ -181,6 +200,7 @@
   <script>
     const MODEL = "gemini-2.5-flash";
     let conflictHistory = [];
+    let attachedFile = null;
 
     function updateApiBadge() {
       const key = localStorage.getItem("mindlab_api_key");
@@ -203,13 +223,45 @@
       document.getElementById("tab-" + name).classList.add("active");
       btn.classList.add("active");
     }
-    async function callGemini(prompt) {
+    function handleFileSelect(input) {
+      const file = input.files[0];
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) {
+        alert("File troppo grande (massimo 15 MB).");
+        input.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = reader.result.split(",")[1];
+        attachedFile = {
+          name: file.name,
+          mimeType: file.type || (file.name.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+          data: base64
+        };
+        document.getElementById("nd-file-label").textContent = "📄 " + file.name;
+        document.getElementById("nd-file-clear").style.display = "inline";
+      };
+      reader.readAsDataURL(file);
+    }
+    function clearFile() {
+      attachedFile = null;
+      document.getElementById("nd-file").value = "";
+      document.getElementById("nd-file-label").textContent = "📎 Tocca per allegare PDF o Immagine";
+      document.getElementById("nd-file-clear").style.display = "none";
+    }
+    async function callGemini(prompt, fileObj = null) {
       const key = localStorage.getItem("mindlab_api_key");
       if (!key) { openModal(); throw new Error("Inserisci prima la Chiave API."); }
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+      const url = `https://googleapis.com{MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+      const parts = [];
+      if (fileObj) {
+        parts.push({ inline_data: { mime_type: fileObj.mimeType, data: fileObj.data } });
+      }
+      parts.push({ text: prompt });
       const res = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        body: JSON.stringify({ contents: [{ parts }] })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || "Errore API Gemini");
@@ -218,14 +270,15 @@
     async function analyzeNonDetto() {
       const sender = document.getElementById("nd-sender").value;
       const text = document.getElementById("nd-text").value.trim();
-      if (!text) return alert("Incolla prima un testo da analizzare.");
+      if (!text && !attachedFile) return alert("Allega un PDF/immagine oppure incolla un testo.");
       const btn = document.getElementById("nd-run");
       const out = document.getElementById("nd-output");
       const copies = document.getElementById("nd-copies");
-      btn.disabled = true; btn.textContent = "Analisi in corso..."; copies.style.display = "none";
+      btn.disabled = true; btn.textContent = "Lettura e analisi in corso..."; copies.style.display = "none";
       try {
-        const prompt = `Sei un analista esperto di comunicazione strategica e linguaggio burocratico. Analizza questo messaggio inviato da: "${sender}".\nTesto:\n"""${text}"""\n\nRispondi in italiano chiaro in 6 sezioni:\n1. INDICE DI OPACITÀ (1-10) e verdetto.\n2. TRADUZIONE SENZA FILTRI.\n3. TATTICHE NASCOSTE (scarico di responsabilità, aggressività passiva, ambiguità).\n4. VUOTI SIGNIFICATIVI.\n5. LEVA DI CONTROMOSSA.\n6. DUE RISPOSTE PRONTE:\n[RISPOSTA_A_ISTITUZIONALE]\n(testo pronto per PEC/ufficio)\n[/RISPOSTA_A_ISTITUZIONALE]\n[RISPOSTA_B_DIPLOMATICA]\n(testo pronto assertivo e calmo)\n[/RISPOSTA_B_DIPLOMATICA]`;
-        const reply = await callGemini(prompt);
+        const extraText = text ? `\nTesto/Note aggiunte:\n"""${text}"""` : "\n(Analizza integralmente il documento PDF o l'immagine allegata)";
+        const prompt = `Sei un analista esperto di comunicazione strategica e linguaggio burocratico. Analizza questo documento/messaggio inviato da: "${sender}".${extraText}\n\nRispondi in italiano chiaro in 6 sezioni:\n1. INDICE DI OPACITÀ (1-10) e verdetto.\n2. TRADUZIONE SENZA FILTRI.\n3. TATTICHE NASCOSTE (scarico di responsabilità, aggressività passiva, ambiguità).\n4. VUOTI SIGNIFICATIVI.\n5. LEVA DI CONTROMOSSA.\n6. DUE RISPOSTE PRONTE:\n[RISPOSTA_A_ISTITUZIONALE]\n(testo pronto per PEC/ufficio)\n[/RISPOSTA_A_ISTITUZIONALE]\n[RISPOSTA_B_DIPLOMATICA]\n(testo pronto assertivo e calmo)\n[/RISPOSTA_B_DIPLOMATICA]`;
+        const reply = await callGemini(prompt, attachedFile);
         out.style.display = "block"; out.textContent = reply;
         const mA = reply.match(/\[RISPOSTA_A_ISTITUZIONALE\]([\s\S]*?)\[\/RISPOSTA_A_ISTITUZIONALE\]/);
         const mB = reply.match(/\[RISPOSTA_B_DIPLOMATICA\]([\s\S]*?)\[\/RISPOSTA_B_DIPLOMATICA\]/);
